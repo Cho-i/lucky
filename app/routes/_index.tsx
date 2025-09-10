@@ -10,135 +10,150 @@ export const meta: MetaFunction = () => {
   ];
 };
 
+//import { useEffect, useState } from "react";
+
+// 등수별 개수 정의
 const RANKS = {
   1: 1,
-  2: 5,
-  3: 10,
-  4: 20,
-  5: 25,
-  6: 39,
+  2: 3,
+  3: 5,
+  4: 10,
+  5: 20,
+  6: 31,
 } as const;
 
 type Rank = keyof typeof RANKS;
 const TOTAL = Object.values(RANKS).reduce((a, b) => a + b, 0);
-const STORAGE_KEY = "drawnRanks";
 
-export default function Index() {
+const STORAGE_KEYS = {
+  shuffledRanks: "luckyDraw_shuffledRanks",
+  drawIndex: "luckyDraw_drawIndex",
+};
+
+// 섞인 배열 만들기
+function generateShuffledRanks(): number[] {
+  const pool: number[] = [];
+
+  Object.entries(RANKS).forEach(([rank, count]) => {
+    for (let i = 0; i < count; i++) {
+      pool.push(Number(rank));
+    }
+  });
+
+  // Fisher-Yates Shuffle
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  return pool;
+}
+
+export default function LuckyDraw() {
   const [mounted, setMounted] = useState(false);
-  const [remainingRanks, setRemainingRanks] = useState<Record<number, number>>({});
-  const [drawnRanks, setDrawnRanks] = useState<number[]>([]);
+  const [shuffledRanks, setShuffledRanks] = useState<number[]>([]);
+  const [drawIndex, setDrawIndex] = useState(0);
   const [lastDraw, setLastDraw] = useState<number | null>(null);
 
-  // 클라이언트 렌더링 확인
+  // 클라이언트에서만 동작
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // 초기화 및 로컬스토리지 복원
+  // 초기 로딩
   useEffect(() => {
     if (!mounted) return;
 
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const drawn = saved ? (JSON.parse(saved) as number[]) : [];
+    const savedRanks = localStorage.getItem(STORAGE_KEYS.shuffledRanks);
+    const savedIndex = localStorage.getItem(STORAGE_KEYS.drawIndex);
 
-    // 등수별 남은 수량 계산
-    const remaining: Record<number, number> = {};
-    Object.entries(RANKS).forEach(([rankStr, count]) => {
-      const rank = Number(rankStr);
-      const drawnCount = drawn.filter(r => r === rank).length;
-      remaining[rank] = count - drawnCount;
-    });
-
-    setRemainingRanks(remaining);
-    setDrawnRanks(drawn);
-    setLastDraw(drawn.length > 0 ? drawn[drawn.length - 1] : null);
+    if (savedRanks) {
+      const ranks = JSON.parse(savedRanks) as number[];
+      setShuffledRanks(ranks);
+      setDrawIndex(Number(savedIndex) || 0);
+      if (Number(savedIndex) > 0) {
+        setLastDraw(ranks[Number(savedIndex) - 1]);
+      }
+    } else {
+      const ranks = generateShuffledRanks();
+      setShuffledRanks(ranks);
+      setDrawIndex(0);
+      setLastDraw(null);
+      localStorage.setItem(STORAGE_KEYS.shuffledRanks, JSON.stringify(ranks));
+      localStorage.setItem(STORAGE_KEYS.drawIndex, "0");
+    }
   }, [mounted]);
 
-  // localStorage에 저장
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(drawnRanks));
-  }, [drawnRanks]);
-
+  // 추첨하기
   const handleDraw = () => {
-    // 남은 등수 목록 생성
-    const availableRanks: number[] = [];
-    Object.entries(remainingRanks).forEach(([rankStr, count]) => {
-      const rank = Number(rankStr);
-      for (let i = 0; i < count; i++) {
-        availableRanks.push(rank);
-      }
-    });
+    if (drawIndex >= TOTAL) return;
 
-    if (availableRanks.length === 0) return; // 더 이상 남은 등수 없음
-
-    const index = Math.floor(Math.random() * availableRanks.length);
-    const nextRank = availableRanks[index];
-
-    // 업데이트
-    setDrawnRanks(prev => [...prev, nextRank]);
+    const nextRank = shuffledRanks[drawIndex];
     setLastDraw(nextRank);
-    setRemainingRanks(prev => ({
-      ...prev,
-      [nextRank]: prev[nextRank] - 1,
-    }));
+    const nextIndex = drawIndex + 1;
+    setDrawIndex(nextIndex);
+    localStorage.setItem(STORAGE_KEYS.drawIndex, String(nextIndex));
   };
 
+  // 초기화
   const handleReset = () => {
-    const newRemaining: Record<number, number> = {};
-    Object.entries(RANKS).forEach(([rankStr, count]) => {
-      newRemaining[Number(rankStr)] = count;
-    });
-
-    setRemainingRanks(newRemaining);
-    setDrawnRanks([]);
+    const newRanks = generateShuffledRanks();
+    setShuffledRanks(newRanks);
+    setDrawIndex(0);
     setLastDraw(null);
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.setItem(STORAGE_KEYS.shuffledRanks, JSON.stringify(newRanks));
+    localStorage.setItem(STORAGE_KEYS.drawIndex, "0");
   };
 
-  const remainingCount = Object.values(remainingRanks).reduce((a, b) => a + b, 0);
+  // 당첨 현황
+  const drawnRanks = shuffledRanks.slice(0, drawIndex);
+  const countByRank = drawnRanks.reduce<Record<number, number>>((acc, rank) => {
+    acc[rank] = (acc[rank] || 0) + 1;
+    return acc;
+  }, {});
+
+  const remaining = TOTAL - drawIndex;
 
   if (!mounted) return null;
 
   return (
     <div className="min-h-screen flex flex-col items-center px-4 py-8">
-      <h1 className="text-6xl font-bold mb-10 text-red-600">LUCKY DRAW</h1>
+      <h1 className="text-6xl font-bold mb-16 text-red-600">LUCKY DRAW</h1>
 
-      {remainingCount > 0 ? (
+      {remaining > 0 ? (
         <button
           onClick={handleDraw}
-          className="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg text-lg font-semibold mb-10"
+          className="bg-red-500 text-white px-16 py-6 rounded-lg text-2xl font-semibold mb-14"
         >
-          추첨하기 ({remainingCount} 남음)
+          추첨하기 ({remaining} 남음)
         </button>
       ) : (
         <div className="text-2xl font-bold text-white mb-10">
-          ✅ 모든 추첨 완료
+          ✅ 모든 추첨 완료!
         </div>
       )}
 
       {lastDraw && (
-        <div className="text-4xl font-bold text-white mb-10 animate-bounce">
+        <div className="text-4xl font-bold text-white mb-16 animate-bounce">
           🎉 {lastDraw}등 당첨!
         </div>
       )}
 
-      <div className="w-full max-w-md bg-white p-6 rounded shadow mt-10">
+      <div className="w-full max-w-md bg-white p-6 rounded shadow mt-6">
         <h2 className="text-xl font-bold mb-4 text-black">당첨 현황</h2>
-        {Object.keys(RANKS).map(rankStr => {
-          const rank = Number(rankStr);
-          const drawnCount = drawnRanks.filter(r => r === rank).length;
-          return (
-            <div key={rank} className="mb-2 flex justify-between">
-              <span className="text-gray-500 font-semibold">{rank}등</span>
-              <span className="text-gray-800">{drawnCount} / {RANKS[rank as Rank]}</span>
-            </div>
-          );
-        })}
+        {Object.entries(RANKS).map(([rank, total]) => (
+          <div key={rank} className="mb-2 flex justify-between">
+            <span className="text-gray-500 font-semibold">{rank}등</span>
+            <span className="text-gray-800">
+              {countByRank[Number(rank)] || 0} / {total}
+            </span>
+          </div>
+        ))}
       </div>
 
       <button
         onClick={handleReset}
-        className="mt-10 text-sm text-white hover:underline"
+        className="mt-16 text-sm text-white hover:underline"
       >
         🔄 추첨 초기화
       </button>
