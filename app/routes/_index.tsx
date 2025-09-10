@@ -10,15 +10,13 @@ export const meta: MetaFunction = () => {
   ];
 };
 
-//import { useEffect, useState } from "react";
-
 const RANKS = {
   1: 1,
-  2: 3,
-  3: 5,
-  4: 10,
-  5: 20,
-  6: 31,
+  2: 5,
+  3: 10,
+  4: 20,
+  5: 25,
+  6: 39,
 } as const;
 
 type Rank = keyof typeof RANKS;
@@ -102,36 +100,36 @@ export default function Index() {
   if (!mounted) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 py-8">
-      <h1 className="text-3xl font-bold mb-6 text-indigo-700">🎯 등수 추첨기</h1>
+    <div className="min-h-screen flex flex-col items-center px-4 py-8">
+      <h1 className="text-6xl font-bold mb-10 text-red-600">LUCKY DRAW</h1>
 
       {remainingCount > 0 ? (
         <button
           onClick={handleDraw}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg text-lg font-semibold mb-4"
+          className="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg text-lg font-semibold mb-10"
         >
           추첨하기 ({remainingCount} 남음)
         </button>
       ) : (
-        <div className="text-2xl font-bold text-green-700 mb-4">
+        <div className="text-2xl font-bold text-white mb-10">
           ✅ 모든 추첨 완료
         </div>
       )}
 
       {lastDraw && (
-        <div className="text-4xl font-bold text-green-600 mb-6 animate-bounce">
+        <div className="text-4xl font-bold text-white mb-10 animate-bounce">
           🎉 {lastDraw}등 당첨!
         </div>
       )}
 
-      <div className="w-full max-w-md bg-white p-6 rounded shadow mt-6">
-        <h2 className="text-xl font-bold mb-4 text-gray-700">📋 당첨 현황</h2>
+      <div className="w-full max-w-md bg-white p-6 rounded shadow mt-10">
+        <h2 className="text-xl font-bold mb-4 text-black">당첨 현황</h2>
         {Object.keys(RANKS).map(rankStr => {
           const rank = Number(rankStr);
           const drawnCount = drawnRanks.filter(r => r === rank).length;
           return (
             <div key={rank} className="mb-2 flex justify-between">
-              <span className="text-indigo-700 font-semibold">{rank}등</span>
+              <span className="text-gray-500 font-semibold">{rank}등</span>
               <span className="text-gray-800">{drawnCount} / {RANKS[rank as Rank]}</span>
             </div>
           );
@@ -140,7 +138,7 @@ export default function Index() {
 
       <button
         onClick={handleReset}
-        className="mt-6 text-sm text-red-500 hover:underline"
+        className="mt-10 text-sm text-white hover:underline"
       >
         🔄 추첨 초기화
       </button>
